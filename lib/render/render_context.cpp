@@ -59,6 +59,10 @@ namespace {
   }
 
   Mat3 nodeLocalTransform(const Node* node) {
+    if (node->rotation() == 0.0F && node->scaleX() == 1.0F && node->scaleY() == 1.0F) {
+      return Mat3::translation(node->x() + node->translateX(), node->y() + node->translateY());
+    }
+
     const float cx = node->transformOriginX();
     const float cy = node->transformOriginY();
     return Mat3::translation(node->x() + node->translateX(), node->y() + node->translateY())
