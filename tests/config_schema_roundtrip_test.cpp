@@ -11,6 +11,7 @@
 //   - clamp goldens: pin parse-time range behavior.
 
 #include "config/config_export.h"
+#include "config/config_service.h"
 #include "config/config_types.h"
 #include "config/schema/config_schema.h"
 #include "config/schema/config_sections.h"
@@ -20,6 +21,7 @@
 #include "core/input/key_chord.h"
 #include "scripting/plugin_id.h"
 #include "tests/test_check.h"
+#include "wayland/wayland_connection.h"
 
 #include <algorithm>
 #include <optional>
@@ -177,6 +179,7 @@ location = "https://example.invalid/bad"
     bar.enabled = false;
     bar.autoHide = true;
     bar.autoHideDelayMs = 300000;
+    bar.autoHideTriggerSize = 1;
     bar.smartAutoHide = false;
     bar.autoHideReserveSpace = false;
     bar.showOnWorkspaceSwitch = true;
@@ -255,6 +258,7 @@ location = "https://example.invalid/bad"
     ovr.enabled = true;
     ovr.autoHide = false;
     ovr.autoHideDelayMs = 5000;
+    ovr.autoHideTriggerSize = 64;
     ovr.smartAutoHide = false;
     ovr.autoHideReserveSpace = false;
     ovr.showOnWorkspaceSwitch = true;
@@ -642,6 +646,13 @@ location = "https://example.invalid/bad"
 
   void checkClamps() {
     for (const auto& [text, expected] :
+         {std::pair{"", 3}, std::pair{"auto_hide_trigger_size = 0", 1}, std::pair{"auto_hide_trigger_size = 65", 64}}) {
+      BarConfig bar;
+      Diagnostics diagnostics;
+      readInto(toml::parse(text), bar, barFieldsSchema(), "bar.default", diagnostics);
+      TEST_CHECK(bar.autoHideTriggerSize == expected);
+    }
+    for (const auto& [text, expected] :
          {std::pair{"", 1.0F}, std::pair{"icon_saturation = -1.0", 0.0F}, std::pair{"icon_saturation = 0.82", 0.82F},
           std::pair{"icon_saturation = 2.0", 1.0F}}) {
       DockConfig dock;
@@ -755,6 +766,26 @@ location = "https://example.invalid/bad"
     }
   }
 
+  void checkBarAutoHideTriggerSizeOverride() {
+    Config config;
+    BarConfig& bar = config.bars.emplace_back();
+    bar.autoHideTriggerSize = 1;
+    bar.monitorOverrides.emplace_back().match = "DP-1";
+    bar.monitorOverrides.emplace_back().match = "DP-2";
+    bar.monitorOverrides.back().autoHideTriggerSize = 64;
+
+    WaylandOutput output;
+    output.connectorName = "DP-1";
+    TEST_CHECK(ConfigService::resolveForOutput(bar, output).autoHideTriggerSize == 1);
+    output.connectorName = "DP-2";
+    TEST_CHECK(ConfigService::resolveForOutput(bar, output).autoHideTriggerSize == 64);
+
+    const auto exported = config_export::serialize(config);
+    const auto monitors = exported["bar"]["default"]["monitor"];
+    TEST_CHECK(monitors["DP-1"]["auto_hide_trigger_size"].value<int>() == 1);
+    TEST_CHECK(monitors["DP-2"]["auto_hide_trigger_size"].value<int>() == 64);
+  }
+
   void checkMonitorOverrideChangeSet() {
     Config before;
     BarConfig bar;
@@ -771,6 +802,13 @@ location = "https://example.invalid/bad"
     Config blurChanged = before;
     blurChanged.bars.front().monitorOverrides.front().compositorBlur = false;
     TEST_CHECK(computeConfigChangeSet(before, blurChanged).bars);
+
+    Config triggerSizeChanged = before;
+    triggerSizeChanged.bars.front().monitorOverrides.front().autoHideTriggerSize = 1;
+    TEST_CHECK(computeConfigChangeSet(before, triggerSizeChanged).bars);
+
+    triggerSizeChanged.bars.front().monitorOverrides.front().autoHideTriggerSize = bar.autoHideTriggerSize;
+    TEST_CHECK(!computeConfigChangeSet(before, triggerSizeChanged).bars);
   }
 
   std::pair<PluginsConfig, Diagnostics> parsePlugins(std::string_view config) {
@@ -1083,6 +1121,7 @@ int main() {
 auto_hide = true
 auto_hide_delay_ms = 300000
 auto_hide_reserve_space = false
+auto_hide_trigger_size = 1
 background_opacity = 0.85000002384185791
 border = "#123456"
 border_width = 2.0
@@ -1149,6 +1188,7 @@ widget_spacing = 8
     auto_hide = false
     auto_hide_delay_ms = 5000
     auto_hide_reserve_space = false
+    auto_hide_trigger_size = 64
     background_opacity = 0.69999998807907104
     border = "#A1A2A3"
     border_width = 3.0
@@ -1337,6 +1377,7 @@ widget_spacing = 8
   checkStorageKeySourceValidation();
   checkPanelFloatingLayerValidation();
   checkClamps();
+  checkBarAutoHideTriggerSizeOverride();
   checkMonitorOverrideChangeSet();
   checkPluginAutoUpdateMode();
   checkAutoUpdateScopeSelection();
