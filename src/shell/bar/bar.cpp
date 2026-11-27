@@ -1855,7 +1855,7 @@ void Bar::applyPendingWorkspaceReveal() {
 void Bar::refresh() {
   for (auto& inst : m_instances) {
     if (inst->surface != nullptr) {
-      inst->surface->requestUpdate();
+      inst->surface->requestUpdateOnly();
       if (inst->animations.hasActive() || instanceNeedsFrameTick(*inst)) {
         inst->surface->requestRedraw();
       }
@@ -3706,11 +3706,32 @@ void Bar::buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t h
   syncBarSurfaceChrome(instance);
 }
 
-void Bar::updateWidgets(BarInstance& instance) {
+void Bar::updateWidgets(BarInstance& instance, bool needsLayout) {
   if (m_renderContext == nullptr || instance.surface == nullptr) {
     return;
   }
   Renderer& renderer = instance.surface->renderTarget().renderer();
+
+  const auto sceneDirty = [&instance] {
+    return instance.sceneRoot == nullptr || instance.sceneRoot->layoutDirty() || instance.sceneRoot->paintDirty();
+  };
+  if (!needsLayout && !sceneDirty()) {
+    const auto updateSection = [&renderer](auto& widgets) {
+      for (auto& widget : widgets) {
+        if (widget->root() != nullptr) {
+          widget->update(renderer);
+        }
+      }
+    };
+    updateSection(instance.startWidgets);
+    updateSection(instance.centerWidgets);
+    updateSection(instance.endWidgets);
+    if (!sceneDirty()) {
+      return;
+    }
+  } else {
+    needsLayout = true;
+  }
 
   const auto w = static_cast<float>(instance.surface->width());
   const auto h = static_cast<float>(instance.surface->height());
@@ -3727,7 +3748,9 @@ void Bar::updateWidgets(BarInstance& instance) {
       if (widget->root() == nullptr) {
         continue;
       }
-      widget->update(renderer);
+      if (needsLayout) {
+        widget->update(renderer);
+      }
       widget->layout(renderer, barAreaW, barAreaH);
     }
   };
@@ -3754,7 +3777,7 @@ void Bar::prepareFrame(BarInstance& instance, bool needsUpdate, bool needsLayout
 
   if (needsUpdate) {
     UiPhaseScope updatePhase(UiPhase::Update);
-    updateWidgets(instance);
+    updateWidgets(instance, needsLayout);
     return;
   }
 
