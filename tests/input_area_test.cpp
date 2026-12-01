@@ -3,6 +3,7 @@
 #include "tests/test_check.h"
 
 #include <chrono>
+#include <cmath>
 #include <linux/input-event-codes.h>
 #include <memory>
 #include <string>
@@ -31,6 +32,31 @@ namespace {
 } // namespace
 
 int main() {
+  {
+    Node root;
+    root.setSize(40.0F, 40.0F);
+    root.setPosition(1.25F, 2.5F);
+    root.setTranslate(0.5F, 0.25F);
+
+    auto area = std::make_unique<InputArea>();
+    auto* areaPtr = area.get();
+    area->setPosition(4.5F, 8.25F);
+    area->setSize(8.0F, 8.0F);
+    root.addChild(std::move(area));
+
+    float x = 0.0F;
+    float y = 0.0F;
+    Node::mapToScene(areaPtr, 2.0F, 1.0F, x, y);
+    TEST_CHECK(std::abs(x - 8.25F) < 0.0001F);
+    TEST_CHECK(std::abs(y - 12.0F) < 0.0001F);
+
+    areaPtr->setScale(1.0F, 2.0F);
+    Node::mapToScene(areaPtr, 2.0F, 1.0F, x, y);
+    TEST_CHECK(std::abs(x - 8.25F) < 0.0001F);
+    TEST_CHECK(std::abs(y - 9.0F) < 0.0001F);
+    TEST_CHECK(Node::hitTest(&root, x, y) == areaPtr);
+  }
+
   {
     InputArea area;
     area.setSize(20.0F, 20.0F);
