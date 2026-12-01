@@ -33,6 +33,7 @@ position           = "top"
 enabled            = true
 auto_hide          = false
 auto_hide_delay_ms = 0
+auto_hide_trigger_size = 3
 smart_auto_hide    = false
 show_on_workspace_switch = true
 reserve_space      = true
@@ -204,13 +205,15 @@ end                = ["volume", "clock"]
 
 - `match` defaults to the subtable name, so `[bar.default.monitor."DP-1"]` works without it.
 - Only the fields you set are overridden; the rest come from `[bar.*]`.
-- Every bar field can be overridden, including `position`, `dead_zone`, `auto_hide`, `auto_hide_delay_ms`, `auto_hide_reserve_space`, `smart_auto_hide`, `show_on_workspace_switch`, `reserve_space`, `layer`, `scale`, `font_scale`, `background_opacity`, `compositor_blur`, `panel_overlap`, `color`, `font_family`, and all `capsule_*` keys.
+- Every bar field can be overridden, including `position`, `dead_zone`, `auto_hide`, `auto_hide_delay_ms`, `auto_hide_trigger_size`, `auto_hide_reserve_space`, `smart_auto_hide`, `show_on_workspace_switch`, `reserve_space`, `layer`, `scale`, `font_scale`, `background_opacity`, `compositor_blur`, `panel_overlap`, `color`, `font_family`, and all `capsule_*` keys.
 - Use a per-monitor `panel_overlap` on mixed fractional-scale setups, since the right value depends on the output scale.
 - For a per-monitor `font_scale` in Settings, select the monitor nested under the bar.
 
 ---
 
 ## Auto-hide
+
+In On and Smart modes, `auto_hide_trigger_size` sets how far the hidden bar’s reveal strip extends inward from the display edge. It defaults to 3 logical pixels and accepts 1 to 64. The strip cannot extend beyond the bar surface. Set it to 1 to reduce accidental reveals when clicking near the edge.
 
 With `auto_hide = true`, the bar:
 
