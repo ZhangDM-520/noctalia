@@ -1,10 +1,15 @@
+#include "system/desktop_entry.h"
 #include "system/desktop_entry_launch.h"
 #include "tests/test_check.h"
 
+#include <cerrno>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <string>
 #include <sys/stat.h>
+#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -50,9 +55,53 @@ namespace {
     return slash == std::string::npos ? std::string{} : path.substr(0, slash);
   }
 
+  void checkLaunchPrefix() {
+    using namespace std::chrono_literals;
+    const std::string wrapper = makeExecutableFixtureNamed("wrapper");
+    TEST_CHECK(!wrapper.empty());
+    const std::string directory = dirnameOf(wrapper);
+    {
+      std::ofstream script(wrapper);
+      script << R"(#!/bin/sh
+[ -n "$LAUNCH_FIXTURE_STATUS_FD" ] && [ "$#" = 3 ] && [ "$1" = "--" ] && [ "$2" = "/usr/bin/true" ] && [ "$3" = "one argument" ] &&
+[ "$XDG_ACTIVATION_TOKEN" = "launch-fixture" ] && [ "$DESKTOP_STARTUP_ID" = "launch-fixture" ] &&
+exec /usr/bin/touch passed
+)";
+      TEST_CHECK(script.good());
+    }
+    DesktopEntry entry;
+    entry.exec = R"(/usr/bin/true "one argument")";
+    entry.workingDir = directory;
+    desktop_entry_launch::LaunchOptions options;
+    options.execPrefix = {{wrapper, "--"}, "LAUNCH_FIXTURE_STATUS_FD"};
+    options.activationToken = "launch-fixture";
+    TEST_CHECK(desktop_entry_launch::launchEntry(entry, options));
+
+    const std::string marker = directory + "/passed";
+    const auto deadline = std::chrono::steady_clock::now() + 2s;
+    while (access(marker.c_str(), F_OK) != 0 && std::chrono::steady_clock::now() < deadline) {
+      std::this_thread::sleep_for(10ms);
+    }
+    const bool passed = std::remove(marker.c_str()) == 0;
+    std::remove(wrapper.c_str());
+    rmdir(directory.c_str());
+    TEST_CHECK(passed);
+
+    entry.workingDir.clear();
+    options.execPrefix = {{"/proc/self/exe", "--fixture-exec-failure"}, "LAUNCH_FIXTURE_STATUS_FD"};
+    TEST_CHECK(!desktop_entry_launch::launchEntry(entry, options));
+  }
+
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+  if (argc > 1 && std::string_view(argv[1]) == "--fixture-exec-failure") {
+    if (const char* fd = std::getenv("LAUNCH_FIXTURE_STATUS_FD")) {
+      const int error = ENOENT;
+      TEST_CHECK(write(std::atoi(fd), &error, sizeof(error)) == sizeof(error));
+    }
+    return 127;
+  }
   checkArgs(desktop_entry_launch::prepareCommand("Telegram -- %U", false), {"Telegram", "--"});
 
   checkArgs(
@@ -136,5 +185,6 @@ int main() {
       {"sh", "-c", R"(exec 'ghostty' '-e' 'sh' '-lc' 'echo "a b" '\''c'\''')"}
   );
 
+  checkLaunchPrefix();
   return 0;
 }
