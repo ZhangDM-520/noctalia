@@ -11,6 +11,10 @@
 namespace {
 
   Mat3 localTransform(const Node* node) {
+    if (node->rotation() == 0.0F && node->scaleX() == 1.0F && node->scaleY() == 1.0F) {
+      return Mat3::translation(node->x() + node->translateX(), node->y() + node->translateY());
+    }
+
     const float cx = node->width() * 0.5F;
     const float cy = node->height() * 0.5F;
     return Mat3::translation(node->x() + node->translateX(), node->y() + node->translateY())
