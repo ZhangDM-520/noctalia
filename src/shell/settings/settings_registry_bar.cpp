@@ -66,6 +66,16 @@ namespace settings::registry {
       };
       {
         auto e = makeEntry(
+            section, "general", tr("settings.schema.bar.auto-hide-trigger-size.label"),
+            tr("settings.schema.bar.auto-hide-trigger-size.description"), path("auto_hide_trigger_size"),
+            sliderFor(bar.autoHideTriggerSize, noctalia::config::schema::kBarAutoHideTriggerSizeRange, true),
+            "autohide reveal strip edge"
+        );
+        e.visibleWhen = autoHideOn;
+        entries.push_back(std::move(e));
+      }
+      {
+        auto e = makeEntry(
             section, "general", tr("settings.schema.bar.show-on-workspace-switch.label"),
             tr("settings.schema.bar.show-on-workspace-switch.description"), path("show_on_workspace_switch"),
             ToggleSetting{bar.showOnWorkspaceSwitch}, "workspace reveal peek autohide"
