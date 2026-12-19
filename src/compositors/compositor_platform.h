@@ -35,6 +35,10 @@ class SessionBus;
 class ShellGlobals;
 class WaylandWorkspaces;
 
+namespace desktop_entry_launch {
+  struct ExecPrefix;
+}
+
 namespace compositors::kde {
   class KwinActiveWindow;
 }
@@ -141,6 +145,7 @@ public:
   void focusCompositorWindow(const std::string& windowId, bool warpPointer = false) const;
 
   // Focus `output` before spawning (Hyprland) so clients follow the launch monitor.
+  desktop_entry_launch::ExecPrefix appLaunchPrefix() const;
   void prepareAppLaunchOnOutput(wl_output* output);
 
   // Move a toplevel onto `output` when supported (Hyprland).
