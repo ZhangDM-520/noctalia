@@ -48,7 +48,6 @@ namespace {
   constexpr Logger kLog("bar");
   constexpr std::chrono::milliseconds kWorkspaceRevealDebounce{80};
   constexpr std::chrono::milliseconds kWorkspacePeekHold{450};
-  constexpr std::int32_t kAutoHideTriggerPx = 3;
   constexpr float kAutoHideSlideExtraPx = 4.0F;
 
   std::string activeWorkspaceId(const std::vector<Workspace>& workspaces) {
@@ -95,7 +94,8 @@ namespace {
       return {InputRect{0, 0, surfW, surfH}};
     }
 
-    const int strip = std::min(kAutoHideTriggerPx, cfg.position == "left" || cfg.position == "right" ? surfW : surfH);
+    const int strip =
+        std::min(cfg.autoHideTriggerSize, cfg.position == "left" || cfg.position == "right" ? surfW : surfH);
     if (cfg.position == "bottom") {
       return {InputRect{0, surfH - strip, surfW, strip}};
     }

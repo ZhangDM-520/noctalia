@@ -172,6 +172,9 @@ namespace {
     if (ovr.autoHideDelayMs) {
       resolved.autoHideDelayMs = *ovr.autoHideDelayMs;
     }
+    if (ovr.autoHideTriggerSize) {
+      resolved.autoHideTriggerSize = *ovr.autoHideTriggerSize;
+    }
     if (ovr.smartAutoHide) {
       resolved.smartAutoHide = *ovr.smartAutoHide;
     }
