@@ -227,15 +227,17 @@ namespace {
   }
 
   bool launchPrepared(
-      const std::vector<std::string>& args, std::string_view appName, std::string_view workingDir,
+      std::vector<std::string> args, std::string_view appName, std::string_view workingDir,
       const desktop_entry_launch::LaunchOptions& options, bool runAsSystemdService
   ) {
+    args.insert(args.begin(), options.execPrefix.args.begin(), options.execPrefix.args.end());
     if (runAsSystemdService) {
       return process::runAsyncAsSystemdService(
-          args, appNameOrDefault(appName), options.activationToken, std::string(workingDir)
+          args, appNameOrDefault(appName), options.activationToken, std::string(workingDir),
+          options.execPrefix.statusFdEnv
       );
     }
-    return process::runAsync(args, options.activationToken, std::string(workingDir));
+    return process::runAsync(args, options.activationToken, std::string(workingDir), options.execPrefix.statusFdEnv);
   }
 
 } // namespace
@@ -398,7 +400,7 @@ namespace desktop_entry_launch {
     }
 
     const std::string appName = !entry.id.empty() ? entry.id : appNameOrDefault(entry.name);
-    return launchPrepared(prepared->args, appName, entry.workingDir, resolved, runAsSystemdService);
+    return launchPrepared(std::move(prepared->args), appName, entry.workingDir, resolved, runAsSystemdService);
   }
 
   bool launchAction(
@@ -431,7 +433,7 @@ namespace desktop_entry_launch {
       return false;
     }
 
-    return launchPrepared(prepared->args, appName, workingDir, resolved, runAsSystemdService);
+    return launchPrepared(std::move(prepared->args), appName, workingDir, resolved, runAsSystemdService);
   }
 
 } // namespace desktop_entry_launch

@@ -600,7 +600,8 @@ namespace {
   // grandchild writes errno before exiting.
   bool doubleForkExecDetached(
       const std::vector<std::string>& args, pid_t* reportPid, const std::string& activationToken,
-      const std::string& workingDir = {}, const std::vector<process::EnvOverride>& env = {}
+      const std::string& workingDir = {}, const std::vector<process::EnvOverride>& env = {},
+      const char* execStatusFdEnv = nullptr
   ) {
     // O_CLOEXEC atomically so concurrent forks on other threads cannot inherit the write ends
     // and hold the handshake open. The grandchild's exec closes its copy, signalling success.
@@ -725,6 +726,13 @@ namespace {
 
     attachStdioToDevNull();
 
+    if (execStatusFdEnv != nullptr
+        && (::fcntl(execStatusPipe[1], F_SETFD, 0) == -1
+            || ::setenv(execStatusFdEnv, std::to_string(execStatusPipe[1]).c_str(), 1) != 0)) {
+      const int err = errno;
+      writePipeOrIgnore(execStatusPipe[1], &err, sizeof(err));
+      ::_exit(126);
+    }
     std::vector<char*> argv = makeArgv(args);
 
     ::execvp(argv[0], argv.data());
@@ -877,12 +885,14 @@ namespace process {
     return false;
   }
 
-  bool
-  runAsync(const std::vector<std::string>& args, const std::string& activationToken, const std::string& workingDir) {
+  bool runAsync(
+      const std::vector<std::string>& args, const std::string& activationToken, const std::string& workingDir,
+      const char* execStatusFdEnv
+  ) {
     if (args.empty() || args.front().empty()) {
       return false;
     }
-    return doubleForkExecDetached(args, nullptr, activationToken, workingDir);
+    return doubleForkExecDetached(args, nullptr, activationToken, workingDir, {}, execStatusFdEnv);
   }
 
   bool runAsync(const std::vector<std::string>& args, RunCallbacks callbacks, RunOptions options) {
@@ -1076,7 +1086,7 @@ namespace process {
 
   bool runAsyncAsSystemdService(
       const std::vector<std::string>& args, const std::string& appName, const std::string& activationToken,
-      const std::string& workingDir
+      const std::string& workingDir, const char* execStatusFdEnv
   ) {
 #ifdef __linux__
     if (args.empty() || args.front().empty()) {
@@ -1086,7 +1096,7 @@ namespace process {
       return startSystemdService(args, activationToken, workingDir, appName);
     }
 #endif
-    return runAsync(args, activationToken, workingDir);
+    return runAsync(args, activationToken, workingDir, execStatusFdEnv);
   }
 
   bool notifyServiceReady(std::string_view socketPath) {

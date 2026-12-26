@@ -377,6 +377,7 @@ bool AppProvider::activate(const LauncherResult& result) {
       token = m_platform->requestActivationToken(launchSurface);
     }
     desktop_entry_launch::LaunchOptions launchOptions{
+        .execPrefix = !token.empty() ? m_platform->appLaunchPrefix() : desktop_entry_launch::ExecPrefix{},
         .activationToken = std::move(token),
         .runAsSystemdService = m_config->config().shell.launchAppsAsSystemdServices,
         .customCommand = m_config->config().shell.launchAppsCustomCommand,

@@ -93,6 +93,8 @@ Right-click an application result to open its per-app options. **Shift + Validat
 
 The main provider for finding and launching installed apps.
 
+On Umbriel, the launcher passes the launch context to compatible compositors so a new application can open in the scratchpad where you launched it, even if it discards its activation environment before opening a window.
+
 - **Source**: `.desktop` entries from the XDG directories, such as `/usr/share/applications` and `~/.local/share/applications`.
 - **Search**: matches name, generic name, keywords, and categories, with fuzzy scoring boosted by activation count.
 - **Grid**: with `app_grid = true`, grid-capable results (applications, `/emo`, `/wall`, `/session`) use an icon grid with names underneath. Left/right move between columns, up/down between rows.

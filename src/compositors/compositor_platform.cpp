@@ -37,6 +37,7 @@
 #include "shell/wayland/output_power_globals.h"
 #include "shell/wayland/output_probe.h"
 #include "shell/wayland/shell_globals.h"
+#include "system/desktop_entry_launch.h"
 #include "system/process.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
@@ -1843,6 +1844,19 @@ void CompositorPlatform::focusCompositorWindow(const std::string& windowId, bool
   if (m_workspaces != nullptr) {
     m_workspaces->focusWindow(windowId);
   }
+}
+
+desktop_entry_launch::ExecPrefix CompositorPlatform::appLaunchPrefix() const {
+  if (compositors::isUmbriel() && process::commandExists("umbriel")) {
+    const auto capabilities = umbrielRuntime().requestCommand("capabilities");
+    if (capabilities) {
+      const auto& flags = capabilities->at("ok");
+      if (flags.contains("launch_exec") && flags.at("launch_exec") == true) {
+        return {{"umbriel", "launch-exec", "--"}, "UMBRIEL_LAUNCH_EXEC_STATUS_FD"};
+      }
+    }
+  }
+  return {};
 }
 
 void CompositorPlatform::prepareAppLaunchOnOutput(wl_output* output) {

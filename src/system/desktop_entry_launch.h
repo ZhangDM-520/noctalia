@@ -10,7 +10,13 @@ struct DesktopEntry;
 
 namespace desktop_entry_launch {
 
+  struct ExecPrefix {
+    std::vector<std::string> args;
+    const char* statusFdEnv = nullptr;
+  };
+
   struct LaunchOptions {
+    ExecPrefix execPrefix;
     std::string activationToken;
     bool runAsSystemdService = false;
     std::string customCommand;
