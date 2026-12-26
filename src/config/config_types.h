@@ -1273,6 +1273,7 @@ struct ShellConfig {
   struct ScreenCornersConfig {
     bool enabled = false;
     std::int32_t size = 32;
+    bool alignWithCompositor = false;
 
     bool operator==(const ScreenCornersConfig&) const = default;
   };
